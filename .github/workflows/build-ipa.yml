@@ -1,0 +1,56 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      # Optional: inject your Firebase keys from GitHub repo secrets
+      # (Settings > Secrets and variables > Actions). Skipped if not set,
+      # in which case the app runs in offline practice mode.
+      - name: Write Firebase config from secrets
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_DATABASE_URL: ${{ secrets.FIREBASE_DATABASE_URL }}
+        run: |
+          if [ -n "$FIREBASE_API_KEY" ] && [ -n "$FIREBASE_DATABASE_URL" ]; then
+            /usr/libexec/PlistBuddy -c "Set :FIREBASE_API_KEY $FIREBASE_API_KEY" WolfNight/Config.plist
+            /usr/libexec/PlistBuddy -c "Set :FIREBASE_DATABASE_URL $FIREBASE_DATABASE_URL" WolfNight/Config.plist
+            echo "Firebase config injected."
+          else
+            echo "No Firebase secrets set; building in offline mode."
+          fi
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Archive (unsigned)
+        run: |
+          xcodebuild archive \
+            -project WolfNight.xcodeproj \
+            -scheme WolfNight \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/WolfNight.xcarchive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+
+      - name: Package unsigned .ipa
+        run: |
+          mkdir -p build/Payload
+          cp -R build/WolfNight.xcarchive/Products/Applications/WolfNight.app build/Payload/
+          cd build && zip -qry WolfNight-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WolfNight-unsigned-ipa
+          path: build/WolfNight-unsigned.ipa
