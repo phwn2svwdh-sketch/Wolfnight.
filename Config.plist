@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Firebase Console > Project settings > General > Web API Key -->
+	<key>FIREBASE_API_KEY</key>
+	<string>YOUR_FIREBASE_WEB_API_KEY</string>
+	<!-- Firebase Console > Realtime Database > the URL at the top, no trailing slash -->
+	<key>FIREBASE_DATABASE_URL</key>
+	<string>https://YOUR-PROJECT-default-rtdb.firebaseio.com</string>
+</dict>
+</plist>
