@@ -4,6 +4,8 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
 
 jobs:
   build:
@@ -22,19 +24,27 @@ jobs:
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
           FIREBASE_DATABASE_URL: ${{ secrets.FIREBASE_DATABASE_URL }}
         run: |
+          if [ ! -f WolfNight/Config.plist ]; then
+            echo "::error::Missing WolfNight/Config.plist"
+            exit 1
+          fi
           if [ -n "$FIREBASE_API_KEY" ] && [ -n "$FIREBASE_DATABASE_URL" ]; then
-            /usr/libexec/PlistBuddy -c "Set :FIREBASE_API_KEY $FIREBASE_API_KEY" WolfNight/Config.plist
-            /usr/libexec/PlistBuddy -c "Set :FIREBASE_DATABASE_URL $FIREBASE_DATABASE_URL" WolfNight/Config.plist
+            plutil -replace FIREBASE_API_KEY -string "$FIREBASE_API_KEY" WolfNight/Config.plist
+            plutil -replace FIREBASE_DATABASE_URL -string "$FIREBASE_DATABASE_URL" WolfNight/Config.plist
             echo "Firebase config injected."
           else
             echo "No Firebase secrets set; building in offline mode."
           fi
+
+      - name: Lint property lists
+        run: plutil -lint WolfNight/Config.plist WolfNight/Info.plist
 
       - name: Generate Xcode project
         run: xcodegen generate
 
       - name: Archive (unsigned)
         run: |
+          set -o pipefail
           xcodebuild archive \
             -project WolfNight.xcodeproj \
             -scheme WolfNight \
@@ -42,13 +52,22 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -archivePath build/WolfNight.xcarchive \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY=""
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
 
       - name: Package unsigned .ipa
         run: |
+          APP_PATH="build/WolfNight.xcarchive/Products/Applications/WolfNight.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "::error::Expected app bundle not found at $APP_PATH"
+            exit 1
+          fi
+          rm -rf build/Payload build/WolfNight-unsigned.ipa
           mkdir -p build/Payload
-          cp -R build/WolfNight.xcarchive/Products/Applications/WolfNight.app build/Payload/
+          cp -R "$APP_PATH" build/Payload/
           cd build && zip -qry WolfNight-unsigned.ipa Payload
+          ls -lh WolfNight-unsigned.ipa
 
       - uses: actions/upload-artifact@v4
         with:
