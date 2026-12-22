@@ -23,8 +23,6 @@ targets:
       - path: WolfNight
         excludes:
           - Info.plist
-    info:
-      path: WolfNight/Info.plist
     settings:
       base:
         PRODUCT_NAME: WolfNight
