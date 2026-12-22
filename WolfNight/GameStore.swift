@@ -57,6 +57,7 @@ final class FirebaseStore: GameStore {
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
+    private let stateLock = NSLock()
     private var authToken: String?
     private var pollTask: Task<Void, Never>?
     private var lastTimestamp: TimeInterval = 0
@@ -76,7 +77,7 @@ final class FirebaseStore: GameStore {
         var copy = state
         copy.updatedAt = Date().timeIntervalSince1970
         try await putRoom(copy)
-        lastTimestamp = copy.updatedAt
+        setLastTimestamp(copy.updatedAt)
         return copy
     }
 
@@ -111,7 +112,7 @@ final class FirebaseStore: GameStore {
         var copy = state
         copy.updatedAt = Date().timeIntervalSince1970
         try await putRoom(copy)
-        lastTimestamp = copy.updatedAt
+        setLastTimestamp(copy.updatedAt)
     }
 
     func startObserving(code: String, onChange: @escaping (GameState) -> Void) {
@@ -121,8 +122,7 @@ final class FirebaseStore: GameStore {
                 guard let self else { return }
                 do {
                     if let latest = try await self.fetchRoom(code: code),
-                       latest.updatedAt != self.lastTimestamp {
-                        self.lastTimestamp = latest.updatedAt
+                       self.advanceLastTimestampIfNewer(latest.updatedAt) {
                         await MainActor.run {
                             onChange(latest)
                         }
@@ -138,6 +138,20 @@ final class FirebaseStore: GameStore {
     func stopObserving() {
         pollTask?.cancel()
         pollTask = nil
+    }
+
+    private func setLastTimestamp(_ timestamp: TimeInterval) {
+        stateLock.lock()
+        lastTimestamp = max(lastTimestamp, timestamp)
+        stateLock.unlock()
+    }
+
+    private func advanceLastTimestampIfNewer(_ timestamp: TimeInterval) -> Bool {
+        stateLock.lock()
+        defer { stateLock.unlock() }
+        guard timestamp > lastTimestamp else { return false }
+        lastTimestamp = timestamp
+        return true
     }
 
     // MARK: - Private helpers

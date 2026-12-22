@@ -615,6 +615,7 @@ final class GameService: ObservableObject {
                 self.state = incoming
                 if incoming.roomClosed && incoming.phase == .lobby {
                     self.roomClosed = true
+                    self.store.stopObserving()
                 }
             }
         }
@@ -754,21 +755,20 @@ final class GameService: ObservableObject {
 
     private func scheduleBotDiscussionMessages() {
         botTask?.cancel()
-        botTask = Task { [weak self] in
-            guard let self else { return }
-            let aliveBots = self.state.alivePlayers.filter(\.isBot).shuffled().prefix(3)
-            let templates = [
-                "Something felt off last night. Who's being quiet?",
-                "I'm keeping an eye on %@. Anyone else suspicious?",
-                "We should be careful before jumping to a vote.",
-                "If the Seer found something, now is a good time to share.",
-                "I don't think %@ is on our side, just a hunch.",
-                "Let's compare who voted together last round."
-            ]
+        let aliveBots = state.alivePlayers.filter(\.isBot).shuffled().prefix(3)
+        let templates = [
+            "Something felt off last night. Who's being quiet?",
+            "I'm keeping an eye on %@. Anyone else suspicious?",
+            "We should be careful before jumping to a vote.",
+            "If the Seer found something, now is a good time to share.",
+            "I don't think %@ is on our side, just a hunch.",
+            "Let's compare who voted together last round."
+        ]
 
+        botTask = Task { [weak self] in
             for (index, bot) in aliveBots.enumerated() {
                 try? await Task.sleep(nanoseconds: UInt64((index + 1) * 1_600_000_000))
-                guard !Task.isCancelled, self.state.phase == .discussion else { return }
+                guard !Task.isCancelled, let self, self.state.phase == .discussion else { return }
 
                 let candidates = self.state.alivePlayers.filter { $0.id != bot.id }
                 let targetName = candidates.randomElement()?.name ?? "someone"

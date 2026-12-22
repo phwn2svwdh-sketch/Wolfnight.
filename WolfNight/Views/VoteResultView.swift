@@ -98,7 +98,7 @@ struct VoteResultView: View {
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(service.isReady)
 
-                    if service.isHost && service.mode == .online && !service.isReady {
+                    if service.isHost && service.mode == .online {
                         Button {
                             Task { await service.advanceToNextNight() }
                         } label: {

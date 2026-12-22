@@ -94,18 +94,17 @@ struct RoleRevealView: View {
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(service.isReady)
 
-                if service.isHost && service.mode == .online && !service.isReady {
+                if service.isHost && service.mode == .online {
                     Button {
                         Task { await service.advanceFromRoleReveal() }
                     } label: {
                         Text("Begin Night (Host Override)")
                     }
                     .buttonStyle(SecondaryButtonStyle())
-                } else {
-                    Text("\(service.state.readyIds.count) / \(service.expectedReadyCount) ready")
-                        .font(.caption)
-                        .foregroundColor(WolfTheme.textSecondary)
                 }
+                Text("\(service.state.readyIds.count) / \(service.expectedReadyCount) ready")
+                    .font(.caption)
+                    .foregroundColor(WolfTheme.textSecondary)
             }
         }
         .padding(20)
